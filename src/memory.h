@@ -1,0 +1,1 @@
+void memset(void* dest, int val, unsigned int len);
