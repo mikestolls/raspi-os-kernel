@@ -2,13 +2,24 @@
 CC 		= aarch64-linux-gnu-gcc
 LD      = aarch64-linux-gnu-ld
 OBJCOPY = aarch64-linux-gnu-objcopy
-CFLAGS  = -Wall -O2 -ffreestanding -nostdlib -nostartfiles -mcpu=cortex-a53
 LDFLAGS = -T linker.ld
+
+# Build Mode: Default to debug unless specified (e.g., make MODE=release)
+MODE ?= debug
+
+# Flags based on Build Mode
+ifeq ($(MODE), release)
+    # Release Mode: Maximum Optimization, No Debug Symbols
+    CFLAGS = -Wall -O3 -ffreestanding -nostdlib -nostartfiles -mcpu=cortex-a53 -I$(SRC_DIR)
+else
+    # Debug Mode: No Optimization, Full DWARF Debug Symbols (-g)
+    CFLAGS = -Wall -O0 -g -ffreestanding -nostdlib -nostartfiles -mcpu=cortex-a53 -I$(SRC_DIR)
+endif
 
 # Directories
 SRC_DIR  = src
-OBJ_DIR = obj
-BUILD_DIR = build
+OBJ_DIR   = obj/$(MODE)
+BUILD_DIR = build/$(MODE)
 
 # Target Binary Names
 TARGET_ELF = $(BUILD_DIR)/kernel8.elf
@@ -47,15 +58,21 @@ $(TARGET_ELF): $(OBJ) linker.ld | $(BUILD_DIR)
 $(TARGET_IMG): $(TARGET_ELF)
 	$(OBJCOPY) -O binary $< $@
 
-# Convenience rule to run in QEMU
+# --- Quick Command Targets ---
+
+# Explicit Release Build Target
+release:
+	$(MAKE) MODE=release
+
+# QEMU Execution Targets
 run: $(TARGET_IMG)
-	qemu-system-aarch64 -M raspi3b -serial stdio -kernel $(TARGET_IMG)
+	qemu-system-aarch64 -M raspi3b -kernel $(TARGET_IMG) -serial stdio
 
-debug: $(TARGET_ELF)
-	qemu-system-aarch64 -M raspi3b -kernel $(TARGET_IMG) -serial stdio -s -S
+debug:
+	$(MAKE) MODE=debug
+	qemu-system-aarch64 -M raspi3b -kernel build/debug/kernel8.img -serial stdio -s -S
 
-# Convenience rule to clean build
 clean:
-	rm -rf $(OBJ_DIR) $(BUILD_DIR)
+	rm -rf obj build
 
 .PHONY: all run debug clean
