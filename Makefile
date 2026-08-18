@@ -26,12 +26,15 @@ TARGET_ELF = $(BUILD_DIR)/kernel8.elf
 TARGET_IMG = $(BUILD_DIR)/kernel8.img
 
 # Source Files
-ASM_SRCS = $(wildcard $(SRC_DIR)/*.s)
-C_SRCS   = $(wildcard $(SRC_DIR)/*.c)
+ASM_SRCS := $(shell find $(SRC_DIR) -type f -name '*.s')
+C_SRCS   := $(shell find $(SRC_DIR) -type f -name '*.c')
 
 # Object Files (.s -> .o, .c -> .o)
-OBJ = $(ASM_SRCS:$(SRC_DIR)/%.s=$(OBJ_DIR)/%.o) \
-      $(C_SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+OBJ := $(patsubst %.s,$(OBJ_DIR)/%.o,$(notdir $(ASM_SRCS))) \
+       $(patsubst %.c,$(OBJ_DIR)/%.o,$(notdir $(C_SRCS)))
+	   
+vpath %.c $(sort $(dir $(C_SRCS)))
+vpath %.s $(sort $(dir $(ASM_SRCS)))
 
 all: $(TARGET_IMG)
 
@@ -43,11 +46,11 @@ $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
 # Assemble Assembly (.s) files
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.s | $(OBJ_DIR)
+$(OBJ_DIR)/%.o: %.s | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
     
 # Compile each .c file into a .o object file
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+$(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Link all object files into an ELF binary
