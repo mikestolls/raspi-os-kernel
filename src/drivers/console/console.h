@@ -15,7 +15,7 @@ typedef struct
 typedef struct console_ops
 {
     const char* name;
-    //console_priority_t priority;
+    int priority;
     int (*probe)(device_t* device);
     int (*init)(device_t* device);
     void (*putc)(device_t* device, char c);
@@ -45,6 +45,7 @@ void console_puts(const char* str);
 char console_getc(void);
 
 // exported driver ops handles
-extern const console_ops_t console_uart0_ops;   // PL011 UART
+extern const console_ops_t console_uart0_ops;   // PL011 UART0
+extern const console_ops_t console_uart1_ops;   // BCM Auxiliary UART1
 
 #endif

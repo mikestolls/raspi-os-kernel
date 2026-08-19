@@ -69,12 +69,16 @@ release:
 
 # QEMU Execution Targets
 run: $(TARGET_IMG)
-	qemu-system-aarch64 -M raspi3b -kernel $(TARGET_IMG) -serial stdio
+	qemu-system-aarch64 -M raspi3b -kernel $(TARGET_IMG) -serial null -serial stdio
 
 debug:
 	$(MAKE) MODE=debug
-	qemu-system-aarch64 -M raspi3b -kernel build/debug/kernel8.img -serial stdio -s -S
-
+	# two serial for uart0 and uart1 output
+	qemu-system-aarch64 -M raspi3b \
+    -kernel build/debug/kernel8.elf \
+	-serial stdio \
+    -serial telnet:127.0.0.1:4222,server,nowait
+	
 clean:
 	rm -rf obj build
 

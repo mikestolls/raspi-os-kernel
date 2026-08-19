@@ -85,7 +85,7 @@ static char uart0_getc(device_t* device)
 
 const console_ops_t console_uart0_ops = {
     .name = "PL011 Hardware UART0",
-    //.priority,
+    .priority = 0,
     .probe = uart0_probe,
     .init = uart0_init,
     .putc = uart0_putc,

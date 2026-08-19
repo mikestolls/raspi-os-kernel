@@ -16,7 +16,8 @@ static console_instance_t* primary_input = NULL;
 
 // registered candidate driver lists
 static const console_ops_t* candidate_drivers[] = {
-    &console_uart0_ops
+    &console_uart0_ops,
+    &console_uart1_ops
 };
 
 void console_init(void)
@@ -44,9 +45,9 @@ void console_init(void)
                     active_consoles[active_count].device = device;
                     active_consoles[active_count].ops = ops;
 
-                    if (ops->getc != NULL)
+                    if (ops->getc != NULL && (primary_input == NULL || ops->priority > primary_input->ops->priority))
                     {
-                        // will need to prioritize input hardware
+                        // prioritize to highest number for input
                         primary_input = &active_consoles[active_count];
                     }
 

@@ -1,100 +1,127 @@
-# Raspberry Pi OS Kernel
+# Raspberry Pi Bare-Metal Kernel
 
-A small bare-metal AArch64 kernel for the Raspberry Pi 3. The current kernel
-starts an interactive UART shell with a minimal command set.
+A freestanding AArch64 kernel for the Raspberry Pi 3B. The linker places the
+boot entry and kernel image at `0x80000`; the entry code starts CPU 0, parks
+other CPUs, clears `.bss`, sets the stack to `0x80000`, and calls
+`kernel_main`.
 
-## Features
+## Hardware And Console
 
-- AArch64 kernel entry point at `0x80000`
-- Raspberry Pi 3 PL011 UART input and output
-- Interactive shell with a 64-byte command buffer
-- Built-in `help` and `clear` commands
-- Freestanding build with no standard library or runtime startup files
+The implementation assumes the Raspberry Pi 3 peripheral MMIO base
+`0x3F000000` and builds for the Cortex-A53. It initializes the PL011 UART0 at
+115200 baud, 8-bit words, with FIFOs enabled, assuming a 48 MHz UART reference
+clock. The code does not configure GPIO pin multiplexing, so a physical-board
+setup must already route the PL011 UART to the required pins.
 
-## Requirements
+The console layer probes and initializes both PL011 UART0 and the BCM
+auxiliary UART1. Output is sent to every active console, while UART1 is the
+primary input because it is registered after UART0. Console input is
+non-blocking. `qemu-system-aarch64 -M raspi3b` is the supported emulator
+setup.
 
-Install the following tools and make sure they are available on `PATH`:
+After initialization, the kernel runs an interactive shell. It displays a
+banner and `> ` prompt, echoes input, accepts carriage return or newline,
+handles backspace and Delete, and stores at most 63 characters plus a null
+terminator. ANSI escape sequences select a visible blinking bar cursor.
 
-- `aarch64-linux-gnu-gcc`
-- `aarch64-linux-gnu-ld`
-- `aarch64-linux-gnu-objcopy`
-- `make`
-- `qemu-system-aarch64` (optional, for emulation)
-
-The Makefile targets the Cortex-A53 processor used by the Raspberry Pi 3.
-
-## Build
-
-From the repository root:
-
-```sh
-make
-```
-
-The build produces:
-
-- `build/kernel8.elf` - linked ELF image for debugging
-- `build/kernel8.img` - raw kernel image for Raspberry Pi or QEMU
-
-To remove generated files:
-
-```sh
-make clean
-```
-
-## Run With QEMU
-
-Start the kernel with serial input and output connected to the terminal:
-
-```sh
-make run
-```
-
-The shell currently supports:
+Commands:
 
 ```text
 help
 clear
 ```
 
-Press `Ctrl-C` to stop QEMU.
+`help` lists the commands, `clear` clears and homes an ANSI-compatible
+terminal, and any other non-empty command reports an error.
 
-## Debug With QEMU and GDB
+## Requirements
 
-Start QEMU paused with its GDB stub enabled:
+Install these tools on `PATH`:
+
+- `aarch64-linux-gnu-gcc`
+- `aarch64-linux-gnu-ld`
+- `aarch64-linux-gnu-objcopy`
+- `make`
+- `qemu-system-aarch64` for `run` or `debug`
+
+## Build
+
+The default mode is `debug`, using `-O0 -g`; release mode uses `-O3` without
+debug symbols. Both are freestanding builds with `-nostdlib` and
+`-nostartfiles`.
+
+```sh
+make
+```
+
+This produces `build/debug/kernel8.elf` and `build/debug/kernel8.img`. Build a
+release image with:
+
+```sh
+make release
+```
+
+Release artifacts are `build/release/kernel8.elf` and
+`build/release/kernel8.img`. Remove all generated object and build files with:
+
+```sh
+make clean
+```
+
+## Run In QEMU
+
+Run the current build mode (debug by default) with terminal serial I/O:
+
+```sh
+make run
+```
+
+This starts `qemu-system-aarch64 -M raspi3b` with
+`build/debug/kernel8.img`, `-serial null`, and `-serial stdio`. Stop QEMU with
+`Ctrl-C`. To run the release image, use:
+
+```sh
+make MODE=release run
+```
+
+## Developer Workflow
 
 ```sh
 make debug
 ```
 
-In another terminal, connect an AArch64 GDB client to port `1234`:
+`debug` rebuilds the debug image, then starts QEMU with
+`build/debug/kernel8.elf`, serial I/O on standard input/output, and a telnet
+serial server at `127.0.0.1:4222`. It does not start paused and does not enable
+a GDB stub. The telnet server is the second QEMU serial device; connect to it
+with a telnet client if needed.
 
-```sh
-aarch64-linux-gnu-gdb build/kernel8.elf
-```
-
-Then, at the GDB prompt:
-
-```gdb
-target remote :1234
-continue
-```
+VS Code tasks `Start QEMU GDB Server` and `Build and Debug QEMU` both run
+`make debug`. The checked-in `Debug Kernel (AArch64)` launch configuration uses
+`/usr/bin/gdb-multiarch` and attempts to attach to `localhost:1234`; that
+connection is not provided by the current `make debug` command.
 
 ## Project Layout
 
 ```text
-src/entry.s       AArch64 entry point
-src/kernel.c      Kernel entry and CPU helpers
-src/shell.c       UART driver and interactive shell
-src/memory.c      Minimal memory helpers
-src/string.c      Minimal string helpers
-linker.ld         Kernel memory layout and entry symbol
-Makefile          Build, run, debug, and clean targets
+src/entry.s                    AArch64 boot entry and BSS initialization
+src/kernel.c                   Kernel entry point
+src/shell.c                    Interactive shell
+src/drivers/console/console.c  Console selection and dispatch
+src/drivers/console/console_uart0.c  PL011 UART0 console
+src/drivers/console/console_uart1.c  BCM auxiliary UART1 console
+src/drivers/console/console_fb.c     Empty framebuffer console placeholder
+src/drivers/mailbox.c                Empty mailbox driver placeholder
+src/memory.c                   Minimal memory helpers
+src/string.c                   Minimal string helpers
+linker.ld                      Kernel memory layout and entry symbol
+Makefile                       Build, QEMU, and cleanup targets
 ```
 
-## Status
+## Current Scope
 
-This is an educational, early-stage kernel. It currently provides UART
-interaction but does not yet include interrupts, processes, scheduling,
-filesystem support, or a complete hardware abstraction layer.
-# raspi-os-kernel
+The kernel has no interrupt handling, process or scheduling support,
+filesystem, framebuffer console implementation, or complete hardware
+abstraction layer. The checked-in VS Code launch configuration expects a GDB
+server at `localhost:1234`, but the current `make debug` target does not start
+one; its telnet server listens on `127.0.0.1:4222` instead.
