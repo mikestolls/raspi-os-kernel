@@ -13,11 +13,12 @@ The implementation assumes the Raspberry Pi 3 peripheral MMIO base
 clock. The code does not configure GPIO pin multiplexing, so a physical-board
 setup must already route the PL011 UART to the required pins.
 
-The console layer probes and initializes both PL011 UART0 and the BCM
-auxiliary UART1. Output is sent to every active console, while UART1 is the
-primary input because it is registered after UART0. Console input is
-non-blocking. `qemu-system-aarch64 -M raspi3b` is the supported emulator
-setup.
+The console layer compiles and links both PL011 UART0 and the BCM auxiliary
+UART1, then probes and initializes them at runtime. Output is broadcast to
+every active console. Input is selected by driver priority: UART0 has priority
+`0` and UART1 has priority `-1`, so UART0 is currently the primary input.
+Console input is non-blocking. `qemu-system-aarch64 -M raspi3b` is the
+supported emulator setup.
 
 After initialization, the kernel runs an interactive shell. It displays a
 banner and `> ` prompt, echoes input, accepts carriage return or newline,
@@ -49,6 +50,10 @@ Install these tools on `PATH`:
 The default mode is `debug`, using `-O0 -g`; release mode uses `-O3` without
 debug symbols. Both are freestanding builds with `-nostdlib` and
 `-nostartfiles`.
+
+Object files are stored under `obj/<mode>`. The Makefile creates that
+mode-specific directory before compiling, and places ELF and raw image
+artifacts under `build/<mode>`.
 
 ```sh
 make
@@ -84,17 +89,38 @@ This starts `qemu-system-aarch64 -M raspi3b` with
 make MODE=release run
 ```
 
+## Bare-Metal Caveats
+
+`linker.ld` places `.text` in a read/execute ELF load segment, `.rodata` in a
+read-only segment, and `.data` plus `.bss` in a read/write segment. These ELF
+permissions are not enforced by the processor until the kernel enables the
+MMU and configures page tables.
+
+On a physical Raspberry Pi, GPIO pin multiplexing must also be configured to
+route the selected UART signals to the required pins. The kernel does not
+configure that GPIO muxing.
+
 ## Developer Workflow
 
 ```sh
 make debug
 ```
 
-`debug` rebuilds the debug image, then starts QEMU with
-`build/debug/kernel8.elf`, serial I/O on standard input/output, and a telnet
-serial server at `127.0.0.1:4222`. It does not start paused and does not enable
-a GDB stub. The telnet server is the second QEMU serial device; connect to it
-with a telnet client if needed.
+`debug` rebuilds the debug image, then runs:
+
+```sh
+qemu-system-aarch64 -M raspi3b \
+	-kernel build/debug/kernel8.elf \
+	-serial stdio \
+	-serial telnet:127.0.0.1:4222,server,nowait
+```
+
+This provides QEMU serial I/O on standard input/output and a telnet serial
+server at `127.0.0.1:4222`. Output is sent to both active consoles. UART0 is
+the primary input because its priority (`0`) is higher than UART1's (`-1`);
+`console_init` selects the highest-priority initialized driver with a `getc`
+operation. It does not start paused or enable a GDB stub. Connect to the
+telnet serial server with a telnet client if needed.
 
 VS Code tasks `Start QEMU GDB Server` and `Build and Debug QEMU` both run
 `make debug`. The checked-in `Debug Kernel (AArch64)` launch configuration uses
