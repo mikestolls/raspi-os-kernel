@@ -47,5 +47,6 @@ char console_getc(void);
 // exported driver ops handles
 extern const console_ops_t console_uart0_ops;   // PL011 UART0
 extern const console_ops_t console_uart1_ops;   // BCM Auxiliary UART1
+extern const console_ops_t console_fb_ops;      // Framebuffer Console
 
 #endif

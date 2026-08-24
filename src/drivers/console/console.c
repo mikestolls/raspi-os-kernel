@@ -1,6 +1,6 @@
 #include "console.h"
 
-#define BSP_MMIO_BASE           0x3F000000
+#define BSP_MMIO_BASE           0x3F000000 // this is base addr for raspberry pi 2 and 3
 #define MAX_ACTIVE_CONSOLES     4
 
 typedef struct
@@ -17,7 +17,8 @@ static console_instance_t* primary_input = NULL;
 // registered candidate driver lists
 static const console_ops_t* candidate_drivers[] = {
     &console_uart0_ops,
-    &console_uart1_ops
+    &console_uart1_ops,
+    &console_fb_ops
 };
 
 void console_init(void)
