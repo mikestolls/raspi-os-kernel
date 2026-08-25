@@ -49,7 +49,7 @@ void shell_run()
 {
     init_cursor();
 
-    console_puts("\n=============================================\n");
+    console_puts("\n==============================================\n");
     console_puts("     Bare-Metal AArch64 Interactive Shell     \n");
     console_puts("==============================================\n");
 

@@ -76,8 +76,9 @@ debug:
 	# two serial for uart0 and uart1 output
 	qemu-system-aarch64 -M raspi3b \
     -kernel build/debug/kernel8.elf \
+	-S -gdb tcp::1234 \
 	-serial stdio \
-    -serial telnet:127.0.0.1:4222,server,nowait
+    #-serial telnet:127.0.0.1:4222,server,nowait
 	
 clean:
 	rm -rf obj build
