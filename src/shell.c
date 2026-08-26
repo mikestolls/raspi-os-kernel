@@ -6,24 +6,18 @@
 
 #include "drivers/console/console.h"
 
-#define ANSI_CURSOR_VISIBLE     "\x1b[?25h" // set cursor visible
-#define ANSI_CURSOR_BAR_BLINK   "\x1b[5 q"  // Narrow vertical bar (blinking)
-#define ANSI_CURSOR_BAR_SOLID   "\x1b[6 q"  // Narrow vertical bar (steady)
-#define ANSI_CLEAR_SCREEN       "\x1b[2J\x1b[H" // Clears terminal & moves cursor to top-left
-
 #define SHELL_BUFFER_SIZE       64
 
 void init_cursor(void) 
 {
-    console_puts(ANSI_CURSOR_BAR_BLINK);
-    console_puts(ANSI_CURSOR_VISIBLE);
+
 }
 
 void process_command(const char* command)
 {
     if (strcmp(command, "clear") == 0)
     {
-        console_puts(ANSI_CLEAR_SCREEN);
+        console_clear_screen();
     }
     else if (strcmp(command, "help") == 0) 
     {

@@ -20,6 +20,7 @@ typedef struct console_ops
     int (*init)(device_t* device);
     void (*putc)(device_t* device, char c);
     char (*getc)(device_t* device);
+    void (*clear_screen)(device_t* device);
 } console_ops_t;
 
 /**
@@ -43,6 +44,11 @@ void console_puts(const char* str);
  * returns 0 if no character is available
  */
 char console_getc(void);
+
+/**
+ * clears the console screen
+ */
+void console_clear_screen(void);
 
 // exported driver ops handles
 extern const console_ops_t console_uart0_ops;   // PL011 UART0

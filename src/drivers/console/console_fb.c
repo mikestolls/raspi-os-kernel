@@ -36,6 +36,8 @@
 
 static volatile uint32_t __attribute__((aligned(16))) mailbox_buffer[36];
 
+static void fb_clear_screen(device_t* device);
+
 static struct 
 {
     uint32_t* fb_ptr;
@@ -138,18 +140,9 @@ static int fb_init(device_t* device)
 
     fb_device.fb_ptr = (uint32_t*)(uintptr_t)(mailbox_buffer[23] & 0x3FFFFFFFu); // masking th ebus addr away for raspberry pi 2/3
     fb_device.pitch = mailbox_buffer[28];
-
-    // clear the framebuffer
-    for (uint32_t y = 0; y < fb_device.height; y++) 
-    {
-        uint32_t* row = (uint32_t*)((uintptr_t)fb_device.fb_ptr + y * fb_device.pitch);
-
-        for (uint32_t x = 0; x < fb_device.width; x++) 
-        {
-            row[x] = COLOR_BACKGROUND;
-        }
-    }
   
+    fb_clear_screen(device);
+
     return 0;
 }
 
@@ -192,13 +185,20 @@ static void fb_putc(device_t* device, char c)
         (fb_device.cursor_y * (CURSOR_CHAR_HEIGHT + CURSOR_CHAR_Y_GAP) * fb_device.pitch) +
         (fb_device.cursor_x * (CURSOR_CHAR_WIDTH + CURSOR_CHAR_X_GAP) * sizeof(uint32_t));
 
+    uint8_t glyph = (uint8_t)c;
+
+    if (glyph >= 128)
+    {
+        glyph = '?';
+    }
+
     for (uint32_t row = 0; row < CURSOR_CHAR_HEIGHT; row++)
     {
         uint32_t* ptr = (uint32_t*)(pixel + row * fb_device.pitch);
 
         for (uint32_t col = 0; col < CURSOR_CHAR_WIDTH; col++)
-        {            
-            if ((font8x16_basic[c][row] >> (8 - col)) & 0x1)
+        {  
+            if ((font8x16_basic[glyph][row] >> (8 - col)) & 0x1)
             {
                 ptr[col] = COLOR_FOREGROUND;
             }
@@ -213,11 +213,31 @@ static void fb_putc(device_t* device, char c)
     fb_device.cursor_x++;
 }
 
+static void fb_clear_screen(device_t* device)
+{
+    if (fb_device.fb_ptr == NULL)
+    {
+        return;
+    }
+
+    // clear the framebuffer
+    for (uint32_t y = 0; y < fb_device.height; y++) 
+    {
+        uint32_t* row = (uint32_t*)((uintptr_t)fb_device.fb_ptr + y * fb_device.pitch);
+
+        for (uint32_t x = 0; x < fb_device.width; x++) 
+        {
+            row[x] = COLOR_BACKGROUND;
+        }
+    }
+}
+
 const console_ops_t console_fb_ops = {
     .name = "Framebuffer Console",
     .priority = 0,
     .probe = fb_probe,
     .init = fb_init,
     .putc = fb_putc,
-    .getc = NULL
+    .getc = NULL,
+    .clear_screen = fb_clear_screen
 };

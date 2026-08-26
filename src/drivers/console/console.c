@@ -93,3 +93,15 @@ char console_getc(void)
 
     return 0;
 }
+
+void console_clear_screen(void)
+{
+    // send the clear command through
+    for (int i = 0; i < active_count; i++)
+    {
+        if (active_consoles[i].ops->clear_screen != NULL)
+        {
+            active_consoles[i].ops->clear_screen(&active_consoles[i].device);
+        }
+    }
+}

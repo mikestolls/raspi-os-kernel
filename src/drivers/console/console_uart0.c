@@ -30,6 +30,13 @@
 #define CR_TXE    (1 << 8) // Transmit Enable
 #define CR_RXE    (1 << 9) // Receive Enable
 
+#define ANSI_CURSOR_VISIBLE     "\x1b[?25h" // set cursor visible
+#define ANSI_CURSOR_BAR_BLINK   "\x1b[5 q"  // Narrow vertical bar (blinking)
+#define ANSI_CURSOR_BAR_SOLID   "\x1b[6 q"  // Narrow vertical bar (steady)
+#define ANSI_CLEAR_SCREEN       "\x1b[2J\x1b[H" // Clears terminal & moves cursor to top-left
+
+static void uart0_puts(device_t* device, const char* str);
+
 static int uart0_probe(device_t* device)
 {
     return (device && device->base_addr != 0) ? 0 : -1;
@@ -54,6 +61,10 @@ static int uart0_init(device_t* device)
     *UART0_IMSC(base) = 0x00000000; // disable all interupts
 
     *UART0_CR(base) = CR_UARTEN | CR_TXE | CR_RXE; // enable UART0 with transmit and receive lines
+
+    // set up cursor
+    uart0_puts(device, ANSI_CURSOR_BAR_BLINK);
+    uart0_puts(device, ANSI_CURSOR_VISIBLE);
 
     return 0;
 }
@@ -83,11 +94,30 @@ static char uart0_getc(device_t* device)
     return (char)(*UART0_DR(base) & 0xFF);
 }
 
+static void uart0_puts(device_t* device, const char* str)
+{
+    if (str == NULL)
+    {
+        return;
+    }
+
+    while (*str)
+    {
+        uart0_putc(device, *str++);
+    }
+}
+
+static void uart0_clear_screen(device_t* device)
+{
+    uart0_puts(device, ANSI_CLEAR_SCREEN);
+}
+
 const console_ops_t console_uart0_ops = {
     .name = "PL011 Hardware UART0",
     .priority = 0,
     .probe = uart0_probe,
     .init = uart0_init,
     .putc = uart0_putc,
-    .getc = uart0_getc
+    .getc = uart0_getc,
+    .clear_screen = uart0_clear_screen
 };

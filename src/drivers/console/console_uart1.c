@@ -18,6 +18,13 @@
 #define LSR_DATA_READY (1 << 0) // At least 1 byte available in RX FIFO
 #define LSR_TX_EMPTY   (1 << 5) // Transmitter FIFO empty / ready for byte
 
+#define ANSI_CURSOR_VISIBLE     "\x1b[?25h" // set cursor visible
+#define ANSI_CURSOR_BAR_BLINK   "\x1b[5 q"  // Narrow vertical bar (blinking)
+#define ANSI_CURSOR_BAR_SOLID   "\x1b[6 q"  // Narrow vertical bar (steady)
+#define ANSI_CLEAR_SCREEN       "\x1b[2J\x1b[H" // Clears terminal & moves cursor to top-left
+
+static void uart1_puts(device_t* device, const char* str);
+
 static int uart1_probe(device_t* device)
 {
     return (device && device->base_addr != 0) ? 0 : -1;
@@ -53,6 +60,10 @@ static int uart1_init(device_t* device)
     // Re-enable Transmitter and Receiver
     *AUX_MU_CNTL_REG(base) = 3;
 
+    // set up cursor
+    uart1_puts(device, ANSI_CURSOR_BAR_BLINK);
+    uart1_puts(device, ANSI_CURSOR_VISIBLE);
+
     return 0;
 }
 
@@ -81,11 +92,30 @@ static char uart1_getc(device_t* device)
     return (char)(*AUX_MU_IO_REG(base) & 0xFF);
 }
 
+static void uart1_puts(device_t* device, const char* str)
+{
+    if (str == NULL)
+    {
+        return;
+    }
+
+    while (*str)
+    {
+        uart1_putc(device, *str++);
+    }
+}
+
+static void uart1_clear_screen(device_t* device)
+{
+    uart1_puts(device, ANSI_CLEAR_SCREEN);
+}
+
 const console_ops_t console_uart1_ops = {
     .name = "BCM Auxiliary UART1",
     .priority = -1,
     .probe = uart1_probe,
     .init = uart1_init,
     .putc = uart1_putc,
-    .getc = uart1_getc
+    .getc = uart1_getc,
+    .clear_screen = uart1_clear_screen
 };
